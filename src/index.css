@@ -1,0 +1,103 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Full-bleed vertical pleated royal mehroon velvet curtains */
+.velvet-curtain-bg {
+  background-color: #2A0810;
+  background-image:
+    radial-gradient(
+      ellipse 60% 70% at 32% 54%,
+      rgba(255, 186, 100, 0.18) 0%,
+      rgba(128, 24, 46, 0.25) 38%,
+      rgba(20, 7, 11, 0.88) 100%
+    ),
+    repeating-linear-gradient(
+      90deg,
+      #2A0810 0px,
+      #5E0F21 28px,
+      #80182E 48px,
+      #5E0F21 68px,
+      #2A0810 96px
+    );
+}
+
+.curtain-edge-vignette {
+  background: linear-gradient(
+    90deg,
+    rgba(20, 7, 11, 0.86) 0%,
+    rgba(42, 8, 16, 0.25) 14%,
+    rgba(42, 8, 16, 0) 32%,
+    rgba(42, 8, 16, 0) 68%,
+    rgba(42, 8, 16, 0.35) 86%,
+    rgba(20, 7, 11, 0.88) 100%
+  );
+}
+
+.stage-top-shadow {
+  background: linear-gradient(180deg, rgba(20, 7, 11, 0.85) 0%, rgba(20, 7, 11, 0) 100%);
+}
+
+.curtain-closed-panel {
+  background-color: #2A0810;
+  background-image:
+    radial-gradient(
+      ellipse 90% 60% at 50% 45%,
+      rgba(255, 186, 100, 0.14) 0%,
+      rgba(42, 8, 16, 0.4) 55%,
+      rgba(20, 7, 11, 0.92) 100%
+    ),
+    repeating-linear-gradient(
+      90deg,
+      #1E050B 0px,
+      #4E0C1B 24px,
+      #80182E 44px,
+      #5E0F21 64px,
+      #2A0810 88px
+    );
+}
+
+.wheel-halo {
+  box-shadow:
+    0 0 60px rgba(255, 186, 100, 0.26),
+    0 28px 70px rgba(0, 0, 0, 0.75);
+}
+
+@keyframes twinkleSlow {
+  0%, 100% {
+    opacity: 0.96;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.62;
+    transform: scale(0.9);
+  }
+}
+
+@keyframes floatDust {
+  0% {
+    transform: translateY(0px) translateX(0px);
+    opacity: 0.25;
+  }
+  50% {
+    transform: translateY(-18px) translateX(8px);
+    opacity: 0.7;
+  }
+  100% {
+    transform: translateY(0px) translateX(0px);
+    opacity: 0.25;
+  }
+}
+
+.bulb-twinkle-1 {
+  animation: twinkleSlow 3.2s ease-in-out infinite;
+}
+.bulb-twinkle-2 {
+  animation: twinkleSlow 4.1s ease-in-out 0.8s infinite;
+}
+.bulb-twinkle-3 {
+  animation: twinkleSlow 2.8s ease-in-out 1.4s infinite;
+}
+.dust-particle {
+  animation: floatDust 7s ease-in-out infinite;
+}
