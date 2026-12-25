@@ -36,16 +36,17 @@ function createSlicePath(cx, cy, r, startAngle, endAngle) {
 }
 
 export default function SpinnerWheel({
-  niches,
+  brands,
   drawnIds,
   rotation,
   isSpinning,
-  winningNicheId,
+  winningBrandId,
   onSlicePass,
   onSpinComplete,
 }) {
-  const sliceCount = niches.length;
+  const sliceCount = brands.length;
   const sliceAngle = 360 / sliceCount;
+  const labelFontSize = sliceCount > 20 ? 9.5 : sliceCount > 16 ? 10.2 : 11.2;
   const lastSliceIndexRef = useRef(0);
   const [pointerTick, setPointerTick] = useState(0);
 
@@ -150,20 +151,20 @@ export default function SpinnerWheel({
             }}
           >
             <svg viewBox="0 0 500 500" className="w-full h-full block">
-              {niches.map((niche, idx) => {
+              {brands.map((brand, idx) => {
                 const startAngle = idx * sliceAngle;
                 const endAngle = startAngle + sliceAngle;
                 const midAngle = startAngle + sliceAngle / 2;
                 const palette = SLICE_PALETTE[idx % SLICE_PALETTE.length];
-                const isDrawn = drawnIds.includes(niche.id);
-                const isWinner = winningNicheId === niche.id && !isSpinning;
+                const isDrawn = drawnIds.includes(brand.id);
+                const isWinner = winningBrandId === brand.id && !isSpinning;
 
                 const sliceFill = isDrawn && !isWinner ? '#1D0B10' : palette.fill;
                 const textFill = isDrawn && !isWinner ? '#9E7F74' : palette.text;
 
                 return (
                   <g
-                    key={niche.id}
+                    key={brand.id}
                     style={{ transition: 'opacity 300ms ease' }}
                   >
                     <path
@@ -176,7 +177,7 @@ export default function SpinnerWheel({
                       x={250 + 154}
                       y={250}
                       fill={textFill}
-                      fontSize="11.2"
+                      fontSize={labelFontSize}
                       fontWeight="700"
                       fontFamily='"Space Grotesk", sans-serif'
                       textAnchor="middle"
@@ -184,7 +185,7 @@ export default function SpinnerWheel({
                       transform={`rotate(${midAngle - 90}, 250, 250)`}
                       style={{ letterSpacing: '0.01em' }}
                     >
-                      {niche.label}
+                      {brand.label.length > 20 ? `${brand.label.slice(0, 18)}…` : brand.label}
                     </text>
                   </g>
                 );

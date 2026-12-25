@@ -6,67 +6,83 @@ import TopBar from './components/TopBar.jsx';
 import SpinnerWheel from './components/SpinnerWheel.jsx';
 import { playSliceTick, playStopChime } from './utils/sound.js';
 
-const STORAGE_KEY = 'buildbysamavia_niche_spinner_v1';
+const STORAGE_KEY = 'buildbysamavia_brand_spinner_v1';
+const DEFAULT_BRANDS = NICHES.map(({ id, label }) => ({ id, label, isCustom: false }));
 
 function loadStoredState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { drawnIds: [], episodeCount: 1 };
+    if (!raw) {
+      return {
+        customBrands: [],
+        drawnIds: [],
+        episodeCount: 1,
+      };
+    }
     const parsed = JSON.parse(raw);
-    const validIds = new Set(NICHES.map((n) => n.id));
+    const customBrands = Array.isArray(parsed.customBrands)
+      ? parsed.customBrands.filter(
+          (b) => b && typeof b.id === 'string' && typeof b.label === 'string' && b.label.trim()
+        )
+      : [];
+    const allIds = new Set([...DEFAULT_BRANDS, ...customBrands].map((b) => b.id));
     const drawnIds = Array.isArray(parsed.drawnIds)
-      ? parsed.drawnIds.filter((id) => validIds.has(id))
+      ? parsed.drawnIds.filter((id) => allIds.has(id))
       : [];
     const episodeCount =
       Number.isInteger(parsed.episodeCount) && parsed.episodeCount >= 1
         ? parsed.episodeCount
-        : Math.min(drawnIds.length + 1, NICHES.length);
-    return { drawnIds, episodeCount };
+        : Math.min(drawnIds.length + 1, allIds.size);
+    return { customBrands, drawnIds, episodeCount };
   } catch {
-    return { drawnIds: [], episodeCount: 1 };
+    return { customBrands: [], drawnIds: [], episodeCount: 1 };
   }
 }
 
 export default function App() {
   const initial = useRef(loadStoredState());
 
+  const [customBrands, setCustomBrands] = useState(initial.current.customBrands);
   const [drawnIds, setDrawnIds] = useState(initial.current.drawnIds);
   const [episodeCount, setEpisodeCount] = useState(initial.current.episodeCount);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [buildMode, setBuildMode] = useState(BUILD_MODES.CATALOG);
   const [autoPickMode, setAutoPickMode] = useState(true);
 
-  // Separated stage phases for clean vertical & horizontal recording:
-  // 'intro' (centered hook card) -> 'wheel' (centered spinning wheel + result modal) -> curtains closed
   const [stageView, setStageView] = useState('intro');
   const [isSpinning, setIsSpinning] = useState(false);
   const [rotation, setRotation] = useState(0);
-  const [winningNiche, setWinningNiche] = useState(null);
+  const [winningBrand, setWinningBrand] = useState(null);
   const [isCurtainClosed, setIsCurtainClosed] = useState(false);
+
+  const [isAddBrandOpen, setIsAddBrandOpen] = useState(false);
+  const [newBrandName, setNewBrandName] = useState('');
+  const [brandError, setBrandError] = useState('');
 
   const pendingWinnerRef = useRef(null);
 
-  // Persist drawn niches + episode count
+  const brands = [...DEFAULT_BRANDS, ...customBrands];
+
   useEffect(() => {
     try {
       localStorage.setItem(
         STORAGE_KEY,
-        JSON.stringify({ drawnIds, episodeCount })
+        JSON.stringify({ customBrands, drawnIds, episodeCount })
       );
     } catch {
       // Ignore storage quota errors
     }
-  }, [drawnIds, episodeCount]);
+  }, [customBrands, drawnIds, episodeCount]);
 
-  const remainingNiches = NICHES.filter((n) => !drawnIds.includes(n.id));
-  const allDrawn = remainingNiches.length === 0;
+  const remainingBrands = brands.filter((b) => !drawnIds.includes(b.id));
+  const allDrawn = remainingBrands.length === 0;
 
   const handleSpin = useCallback(() => {
     if (isSpinning || allDrawn) return;
 
-    const pool = remainingNiches;
+    const pool = remainingBrands;
     const chosen = pool[Math.floor(Math.random() * pool.length)];
-    const chosenIndex = NICHES.findIndex((n) => n.id === chosen.id);
+    const chosenIndex = brands.findIndex((b) => b.id === chosen.id);
 
     if (autoPickMode) {
       const nextMode =
@@ -74,20 +90,20 @@ export default function App() {
       setBuildMode(nextMode);
     }
 
-    const sliceAngle = 360 / NICHES.length;
+    const sliceAngle = 360 / brands.length;
     const sliceCenterAngle = chosenIndex * sliceAngle + sliceAngle / 2;
-    const jitter = (Math.random() - 0.5) * 10;
+    const jitter = (Math.random() - 0.5) * Math.min(10, sliceAngle * 0.45);
     const targetMod = (360 - (sliceCenterAngle + jitter) + 360) % 360;
     const currentMod = ((rotation % 360) + 360) % 360;
     const deltaMod = (targetMod - currentMod + 360) % 360;
     const nextRotation = rotation + 6 * 360 + deltaMod;
 
     pendingWinnerRef.current = chosen;
-    setWinningNiche(null);
+    setWinningBrand(null);
     setStageView('wheel');
     setIsSpinning(true);
     setRotation(nextRotation);
-  }, [isSpinning, allDrawn, remainingNiches, autoPickMode, rotation]);
+  }, [isSpinning, allDrawn, remainingBrands, brands, autoPickMode, rotation]);
 
   const handleSpinComplete = useCallback(() => {
     const winner = pendingWinnerRef.current;
@@ -95,7 +111,7 @@ export default function App() {
     if (!winner) return;
 
     playStopChime(soundEnabled);
-    setWinningNiche(winner);
+    setWinningBrand(winner);
     setDrawnIds((prev) => (prev.includes(winner.id) ? prev : [...prev, winner.id]));
   }, [soundEnabled]);
 
@@ -103,21 +119,53 @@ export default function App() {
     if (isSpinning) return;
     setDrawnIds([]);
     setEpisodeCount(1);
-    setWinningNiche(null);
+    setWinningBrand(null);
     setIsCurtainClosed(false);
     setStageView('intro');
   };
 
   const handleStartBuilding = () => {
-    if (!winningNiche || isSpinning) return;
+    if (!winningBrand || isSpinning) return;
     setIsCurtainClosed(true);
   };
 
   const handleReopenCurtains = () => {
     setIsCurtainClosed(false);
-    setEpisodeCount((prev) => Math.min(prev + 1, NICHES.length));
-    setWinningNiche(null);
+    setEpisodeCount((prev) => Math.min(prev + 1, brands.length));
+    setWinningBrand(null);
     setStageView('intro');
+  };
+
+  const handleAddBrand = (e) => {
+    e.preventDefault();
+    const trimmed = newBrandName.trim();
+    if (!trimmed) {
+      setBrandError('Please enter a brand name.');
+      return;
+    }
+    const exists = brands.some(
+      (b) => b.label.toLowerCase() === trimmed.toLowerCase()
+    );
+    if (exists) {
+      setBrandError('This brand is already on the wheel.');
+      return;
+    }
+    const newBrand = {
+      id: `custom-${Date.now()}`,
+      label: trimmed,
+      isCustom: true,
+    };
+    setCustomBrands((prev) => [...prev, newBrand]);
+    setNewBrandName('');
+    setBrandError('');
+  };
+
+  const handleRemoveCustomBrand = (id) => {
+    setCustomBrands((prev) => prev.filter((b) => b.id !== id));
+    setDrawnIds((prev) => prev.filter((dId) => dId !== id));
+    if (winningBrand?.id === id) {
+      setWinningBrand(null);
+    }
   };
 
   const formattedDrawn = String(drawnIds.length).padStart(2, '0');
@@ -126,22 +174,26 @@ export default function App() {
   return (
     <CurtainStage
       isCurtainClosed={isCurtainClosed}
-      selectedNiche={winningNiche}
+      selectedBrand={winningBrand}
       buildMode={buildMode}
       episodeNumber={episodeCount}
       onReopenCurtains={handleReopenCurtains}
     >
       <TopBar
         episodeNumber={episodeCount}
-        totalNiches={NICHES.length}
+        totalBrands={brands.length}
         soundEnabled={soundEnabled}
         onToggleSound={() => setSoundEnabled((s) => !s)}
         onResetDrawn={handleResetDrawn}
+        onOpenAddBrand={() => {
+          setBrandError('');
+          setIsAddBrandOpen(true);
+        }}
         drawnCount={drawnIds.length}
         isSpinning={isSpinning}
       />
 
-      {/* Centered Stage Area (works cleanly in both Horizontal 16:9 & Vertical 9:16) */}
+      {/* Centered Stage Area */}
       <main className="flex-1 min-h-0 flex items-center justify-center py-2">
         <AnimatePresence mode="wait">
           {stageView === 'intro' ? (
@@ -164,12 +216,12 @@ export default function App() {
                   </span>
                 </div>
 
-                {/* Dynamic Headline (2 cohesive styles: Syne uppercase + Playfair italic accent) */}
+                {/* Dynamic Headline */}
                 <header className="flex flex-col gap-1">
                   <h1 className="font-headline text-2xl sm:text-3xl font-extrabold text-on-surface uppercase tracking-tight leading-tight">
-                    WHAT IF A{' '}
+                    WHAT IF{' '}
                     <span className="font-display italic font-bold text-accent-gold normal-case tracking-normal">
-                      your niche
+                      your brand
                     </span>{' '}
                     HAD A WEBSITE?
                   </h1>
@@ -242,34 +294,34 @@ export default function App() {
                 >
                   <span>
                     {allDrawn
-                      ? 'ALL 16 DRAWN — RESET TO REPLAY'
+                      ? `ALL ${brands.length} DRAWN — RESET TO REPLAY`
                       : 'SPIN THE WHEEL'}
                   </span>
                 </button>
 
-                {/* Bottom Tracker (Non-interactive segmented status bar) */}
+                {/* Bottom Tracker */}
                 <footer className="pt-3.5 border-t border-accent-gold/20 flex flex-col gap-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-label text-xs font-semibold text-on-surface-secondary tabular-nums uppercase tracking-wider">
-                      {formattedDrawn} / {NICHES.length} DRAWN{' '}
+                      {formattedDrawn} / {brands.length} DRAWN{' '}
                       <span className="text-accent-gold mx-1">•</span> EPISODE{' '}
                       {formattedEpisode}
                     </span>
                     <span className="font-label text-xs font-semibold text-accent-gold tabular-nums">
-                      {remainingNiches.length} left
+                      {remainingBrands.length} left
                     </span>
                   </div>
 
                   <div
                     className="flex items-center gap-1.5"
-                    aria-label="Drawn niches progress"
+                    aria-label="Drawn brands progress"
                   >
-                    {NICHES.map((niche) => {
-                      const isDrawn = drawnIds.includes(niche.id);
+                    {brands.map((brand) => {
+                      const isDrawn = drawnIds.includes(brand.id);
                       return (
                         <span
-                          key={niche.id}
-                          title={niche.label}
+                          key={brand.id}
+                          title={brand.label}
                           className={`flex-1 h-2 rounded-full transition-colors ${
                             isDrawn
                               ? 'bg-accent-gold shadow-[0_0_8px_rgba(255,186,100,0.5)]'
@@ -292,11 +344,11 @@ export default function App() {
               className="w-full flex flex-col items-center justify-center"
             >
               <SpinnerWheel
-                niches={NICHES}
+                brands={brands}
                 drawnIds={drawnIds}
                 rotation={rotation}
                 isSpinning={isSpinning}
-                winningNicheId={winningNiche?.id ?? null}
+                winningBrandId={winningBrand?.id ?? null}
                 onSlicePass={() => playSliceTick(soundEnabled)}
                 onSpinComplete={handleSpinComplete}
               />
@@ -305,9 +357,9 @@ export default function App() {
         </AnimatePresence>
       </main>
 
-      {/* Result Popover Card (No Close Button: Spin Again or Let's Start Building) */}
+      {/* Result Popover Card */}
       <AnimatePresence>
-        {winningNiche && !isCurtainClosed && !isSpinning && (
+        {winningBrand && !isCurtainClosed && !isSpinning && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -322,7 +374,7 @@ export default function App() {
               transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
               role="dialog"
               aria-modal="true"
-              aria-labelledby="resultNicheTitle"
+              aria-labelledby="resultBrandTitle"
               className="rounded-3xl bg-surface/95 backdrop-blur-xl border border-accent-gold/65 p-7 sm:p-9 shadow-[0_0_72px_rgba(255,186,100,0.34)] max-w-md w-full flex flex-col items-center text-center gap-5"
             >
               <span className="inline-flex items-center px-4 py-1 rounded-full bg-surface-curtain-mid/80 border border-accent-gold/45 font-label text-xs font-bold text-accent-gold tabular-nums uppercase tracking-wider">
@@ -331,10 +383,10 @@ export default function App() {
 
               <div className="flex flex-col items-center gap-2.5">
                 <h2
-                  id="resultNicheTitle"
+                  id="resultBrandTitle"
                   className="font-display italic text-3xl sm:text-4xl text-on-surface leading-tight"
                 >
-                  {winningNiche.label}
+                  {winningBrand.label}
                 </h2>
                 <span className="inline-flex items-center px-4 py-1 rounded-full bg-surface-curtain-shadow border border-accent-gold/35 font-label text-xs font-semibold text-accent-gold">
                   <span>{buildMode}</span>
@@ -342,9 +394,9 @@ export default function App() {
               </div>
 
               <p className="font-body text-base sm:text-lg text-on-surface font-medium">
-                &ldquo;What if a{' '}
+                &ldquo;What if{' '}
                 <span className="text-accent-gold font-semibold">
-                  {winningNiche.label}
+                  {winningBrand.label}
                 </span>{' '}
                 had a website?&rdquo;
               </p>
@@ -367,6 +419,103 @@ export default function App() {
                   Start Building &rarr;
                 </button>
               </footer>
+            </motion.article>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Add Brand Modal */}
+      <AnimatePresence>
+        {isAddBrandOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-surface/80 backdrop-blur-sm"
+          >
+            <motion.article
+              initial={{ opacity: 0, scale: 0.92, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.94, y: 10 }}
+              transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="addBrandModalTitle"
+              className="rounded-3xl bg-surface/95 backdrop-blur-xl border border-accent-gold/60 p-6 sm:p-7 shadow-[0_0_64px_rgba(255,186,100,0.28)] max-w-md w-full flex flex-col gap-4"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h2
+                  id="addBrandModalTitle"
+                  className="font-headline text-lg font-extrabold text-on-surface uppercase tracking-wide"
+                >
+                  Add Brand to Wheel
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setIsAddBrandOpen(false)}
+                  aria-label="Close Add Brand modal"
+                  className="w-8 h-8 rounded-full bg-surface-curtain-shadow border border-accent-gold/30 text-on-surface-secondary hover:text-on-surface flex items-center justify-center text-sm font-bold"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <form onSubmit={handleAddBrand} className="flex flex-col gap-2.5">
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={newBrandName}
+                    onChange={(e) => {
+                      setNewBrandName(e.target.value);
+                      if (brandError) setBrandError('');
+                    }}
+                    placeholder="e.g. Nike, Crumbl, Khaadi..."
+                    maxLength={32}
+                    autoFocus
+                    className="flex-1 px-4 py-2.5 rounded-full bg-surface-curtain-shadow/80 border border-accent-gold/40 text-on-surface placeholder:text-on-surface-secondary/50 font-body text-sm focus:outline-none focus:border-accent-gold"
+                  />
+                  <button
+                    type="submit"
+                    className="px-5 py-2.5 rounded-full bg-gradient-to-b from-primary-lit to-primary text-on-accent-gold font-label text-xs font-bold uppercase tracking-wider border border-accent-gold/80 hover:scale-[1.02] transition-transform whitespace-nowrap"
+                  >
+                    Add
+                  </button>
+                </div>
+                {brandError && (
+                  <p className="text-xs text-light-rose px-2">{brandError}</p>
+                )}
+              </form>
+
+              {customBrands.length > 0 && (
+                <div className="flex flex-col gap-2 pt-2 border-t border-accent-gold/20">
+                  <span className="font-label text-xs font-semibold text-on-surface-secondary uppercase tracking-wider">
+                    Custom Brands Added ({customBrands.length})
+                  </span>
+                  <div className="flex flex-wrap gap-2 max-h-36 overflow-y-auto pr-1">
+                    {customBrands.map((b) => (
+                      <span
+                        key={b.id}
+                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-curtain-mid/70 border border-accent-gold/40 text-xs font-semibold text-on-surface"
+                      >
+                        <span>{b.label}</span>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveCustomBrand(b.id)}
+                          aria-label={`Remove ${b.label}`}
+                          className="text-accent-gold hover:text-light-rose font-bold leading-none"
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <p className="font-body text-xs text-on-surface-secondary/80">
+                Total brands on wheel: <span className="text-accent-gold font-semibold">{brands.length}</span>
+              </p>
             </motion.article>
           </motion.div>
         )}

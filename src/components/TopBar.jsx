@@ -2,10 +2,11 @@ import React from 'react';
 
 export default function TopBar({
   episodeNumber,
-  totalNiches,
+  totalBrands,
   soundEnabled,
   onToggleSound,
   onResetDrawn,
+  onOpenAddBrand,
   drawnCount,
   isSpinning,
 }) {
@@ -26,14 +27,36 @@ export default function TopBar({
         </span>
       </div>
 
-      {/* Right: Episode pill + Sound toggle + Reset Drawn */}
-      <div className="flex items-center gap-2.5">
+      {/* Right: Episode pill + Add Brand + Sound toggle + Reset Drawn */}
+      <div className="flex flex-wrap items-center gap-2.5">
         <span
           role="status"
           className="inline-flex items-center px-4 py-2 rounded-full bg-surface/85 backdrop-blur-md border border-accent-gold/30 text-accent-gold font-label text-xs font-semibold tracking-wider tabular-nums uppercase"
         >
-          EPISODE {formattedEpisode} / {totalNiches}
+          EPISODE {formattedEpisode} / {totalBrands}
         </span>
+
+        <button
+          type="button"
+          onClick={onOpenAddBrand}
+          disabled={isSpinning}
+          className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-surface/85 backdrop-blur-md text-accent-gold border border-accent-gold/40 hover:text-on-surface hover:border-accent-gold disabled:opacity-45 disabled:cursor-not-allowed transition-colors font-label text-xs font-semibold tracking-wider"
+        >
+          <svg
+            className="w-3.5 h-3.5"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <line x1="12" y1="5" x2="12" y2="19" />
+            <line x1="5" y1="12" x2="19" y2="12" />
+          </svg>
+          <span>Add Brand</span>
+        </button>
 
         <button
           type="button"

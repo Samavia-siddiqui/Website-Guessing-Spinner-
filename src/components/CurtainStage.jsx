@@ -22,7 +22,7 @@ const FEST_LIGHTS = [
 
 export default function CurtainStage({
   isCurtainClosed,
-  selectedNiche,
+  selectedBrand,
   buildMode,
   episodeNumber,
   onReopenCurtains,
@@ -139,7 +139,7 @@ export default function CurtainStage({
         <AnimatePresence>
           {isCurtainClosed && showCard && (
             <BuildRevealCard
-              niche={selectedNiche}
+              brand={selectedBrand}
               buildMode={buildMode}
               episodeNumber={episodeNumber}
               onReopenCurtains={onReopenCurtains}

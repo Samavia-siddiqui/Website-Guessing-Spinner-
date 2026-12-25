@@ -1,17 +1,15 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { BUILD_MODES } from '../data/niches';
 
 export default function BuildRevealCard({
-  niche,
+  brand,
   buildMode,
   episodeNumber,
   onReopenCurtains,
 }) {
-  if (!niche) return null;
+  if (!brand) return null;
 
   const formattedEpisode = String(episodeNumber).padStart(2, '0');
-  const isAnimated = buildMode === BUILD_MODES.ANIMATED;
 
   return (
     <motion.div
@@ -38,7 +36,7 @@ export default function BuildRevealCard({
           </span>
         </div>
 
-        {/* NOW BUILDING. + Selected Niche */}
+        {/* NOW BUILDING. + Selected Brand */}
         <header className="flex flex-col items-center gap-2">
           <span className="font-headline text-xs sm:text-sm font-extrabold tracking-[0.22em] text-accent-gold uppercase">
             NOW BUILDING.
@@ -47,7 +45,7 @@ export default function BuildRevealCard({
             id="buildRevealTitle"
             className="font-display italic text-4xl sm:text-5xl text-on-surface leading-tight"
           >
-            {niche.label}
+            {brand.label}
           </h2>
         </header>
 
@@ -57,9 +55,9 @@ export default function BuildRevealCard({
             <span>{buildMode}</span>
           </div>
           <p className="font-body text-base sm:text-lg text-on-surface font-medium">
-            &ldquo;What if a{' '}
+            &ldquo;What if{' '}
             <span className="text-accent-gold font-semibold">
-              {niche.label}
+              {brand.label}
             </span>{' '}
             had a website?&rdquo;
           </p>
